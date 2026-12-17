@@ -1135,6 +1135,12 @@ What has been changed from upstream so far:
     `usageHistory.lastRecordedAt` / `lastBillingRecordedAt` throttle keys; on the clean
     relaunch the store recorded its first real snapshot within seconds.
 
+- **Reset times parse with or without fractional seconds (2026-12-17).** The usage API dropped the
+  fraction (`2026-12-17T11:50:00+00:00`), and `ISO8601DateFormatter` with `.withFractionalSeconds`
+  rejects that form, so every Claude row showed "-" for its countdown while percentages were fine.
+  `parseResetDate` in `ClaudeAPIResponseModels.swift` tries both forms and is now the only reset
+  time parser (`parseLimitData` had its own copy). Covered by a test in `UsageResponseTests`.
+
 - **Compact Menu Bar: `compactMenuBar`.** New `UserSettings` flag (default off, key
   `compactMenuBar`, posts `.settingsChanged`), a **Compact Menu Bar** switch in Display Settings
   (`display.compact_menu_bar`, all 7 locales). When on, every limit in the menu bar is its

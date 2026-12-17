@@ -391,4 +391,25 @@ final class UsageResponseTests: XCTestCase {
         XCTAssertNil(usage.opus)
         XCTAssertNil(usage.opusModelName)
     }
+
+    func testResetTimesWithoutFractionalSecondsParse() throws {
+        // The live API dropped the fraction in December 2026, which blanked every countdown.
+        let json = """
+        {
+            "five_hour": { "utilization": 2, "resets_at": "2026-12-17T11:50:00+00:00" },
+            "seven_day": { "utilization": 32, "resets_at": "2026-12-19T23:00:00+00:00" },
+            "limits": [
+                { "kind": "weekly_scoped", "group": "weekly", "percent": 5,
+                  "resets_at": "2026-12-19T23:00:00+00:00",
+                  "scope": { "model": { "id": null, "display_name": "Fable" } } }
+            ]
+        }
+        """
+        let usage = try decode(json).toUsageData()
+        let formatter = ISO8601DateFormatter()
+        let weekly = formatter.date(from: "2026-12-19T23:00:00Z")
+        XCTAssertEqual(usage.fiveHour?.resetsAt, formatter.date(from: "2026-12-17T11:50:00Z"))
+        XCTAssertEqual(usage.sevenDay?.resetsAt, weekly)
+        XCTAssertEqual(usage.weeklyModels.first?.limit.resetsAt, weekly)
+    }
 }

@@ -172,41 +172,28 @@ nonisolated struct UsageResponse: Codable, Sendable {
         )
     }
 
-    /// Parse an ISO 8601 reset time string into a Date (rounded to the second).
-    /// Matches the time parsing inside parseLimitData, and is reused for limits array entries.
+    /// Parse an ISO 8601 reset time string into a Date (rounded to the nearest second,
+    /// so 05:59:59.645 becomes 06:00:00).
+    /// The API has sent both `...:00.159+00:00` and `...:00+00:00`, and ISO8601DateFormatter with
+    /// `.withFractionalSeconds` rejects the second form outright, so both have to be tried.
     private func parseResetDate(_ resetString: String?) -> Date? {
         guard let resetString = resetString else { return nil }
         let formatter = ISO8601DateFormatter()
         formatter.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
-        guard let date = formatter.date(from: resetString) else { return nil }
-        let rounded = round(date.timeIntervalSinceReferenceDate)
-        return Date(timeIntervalSinceReferenceDate: rounded)
+        var parsed = formatter.date(from: resetString)
+        if parsed == nil {
+            formatter.formatOptions = [.withInternetDateTime]
+            parsed = formatter.date(from: resetString)
+        }
+        guard let date = parsed else { return nil }
+        return Date(timeIntervalSinceReferenceDate: round(date.timeIntervalSinceReferenceDate))
     }
 
     /// Parse the data of a single limit (5 hour or 7 day)
     /// - Parameter limit: the LimitUsage struct
     /// - Returns: a tuple of the percentage and the reset time
     private func parseLimitData(_ limit: LimitUsage) -> (percentage: Double, resetsAt: Date?) {
-        let resetsAt: Date?
-        if let resetString = limit.resets_at {
-            let formatter = ISO8601DateFormatter()
-            formatter.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
-
-            if let date = formatter.date(from: resetString) {
-                // Round the time to the nearest second
-                // For example: 05:59:59.645 becomes 06:00:00
-                //       06:00:00.159 → 06:00:00
-                let interval = date.timeIntervalSinceReferenceDate
-                let roundedInterval = round(interval)
-                resetsAt = Date(timeIntervalSinceReferenceDate: roundedInterval)
-            } else {
-                resetsAt = nil
-            }
-        } else {
-            resetsAt = nil
-        }
-
-        return (percentage: Double(limit.utilization), resetsAt: resetsAt)
+        (percentage: Double(limit.utilization), resetsAt: parseResetDate(limit.resets_at))
     }
 }
 
